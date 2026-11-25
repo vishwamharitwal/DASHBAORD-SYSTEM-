@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Login · GST Desk</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/desk.css">
+  <style>
+    html, body.login-page {
+      min-height: 100%;
+      margin: 0;
+    }
+    body.login-page {
+      display: block !important;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    .login-layout {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.15fr 0.95fr;
+      align-items: start;
+      gap: 40px;
+      padding: 56px 48px 48px;
+      box-sizing: border-box;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .login-copy {
+      padding-top: 72px;
+      max-width: 34rem;
+    }
+    .login-copy .eyebrow {
+      display: inline-block;
+      margin: 0 0 14px;
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0f766e;
+    }
+    .login-copy h1 {
+      margin: 0;
+      font-size: clamp(2.2rem, 4.2vw, 3.4rem);
+      line-height: 1.08;
+      letter-spacing: -0.04em;
+      color: #14201a;
+      font-weight: 650;
+    }
+    .login-copy .lead {
+      margin: 18px 0 0;
+      font-size: 1.125rem;
+      line-height: 1.55;
+      color: #3f4a44;
+      max-width: 32ch;
+    }
+    .login-copy .points {
+      margin: 28px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+    .login-copy .points li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      color: #5c675f;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .login-copy .points li::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin-top: 6px;
+      border-radius: 99px;
+      background: #0f766e;
+      flex: none;
+    }
+    .login-shell {
+      width: min(420px, 100%);
+      justify-self: center;
+      margin-top: 110px;
+    }
+    .login-card {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #cfd8e3;
+      border-radius: 16px;
+      box-shadow: 0 1px 0 rgba(20, 32, 26, 0.04), 0 18px 40px rgba(15, 23, 42, 0.1);
+      padding: 28px 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-sizing: border-box;
+    }
+    .login-card .mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(145deg, #0f766e, #0d9488);
+      color: #fff;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .login-card h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+      color: #14201a;
+    }
+    .login-card .sub {
+      margin: 4px 0 0;
+      color: #5c675f;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .login-card form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin: 0;
+    }
+    .login-card .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .login-card .field span {
+      font-size: 13px;
+      font-weight: 600;
+      color: #3f4a44;
+    }
+    .login-card .field input {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border: 1px solid #cfd8e3;
+      border-radius: 10px;
+      background: #fff;
+      font: inherit;
+      color: #14201a;
+      box-sizing: border-box;
+    }
+    .login-card .field input:focus {
+      outline: 2px solid #0f766e;
+      outline-offset: 2px;
+      border-color: #0f766e;
+    }
+    .login-card .msg {
+      margin: 0;
+      min-height: 1.2em;
+      font-size: 13px;
+      color: #b45309;
+    }
+    .login-card .msg.err { color: #dc2626; }
+    .login-card .msg.ok { color: #059669; }
+    .login-card button.primary {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 10px;
+      background: #0f766e;
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .login-card button.primary:hover { background: #0d9488; }
+    .login-card button.primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .login-card .hint {
+      margin: 0;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+    @media (max-width: 780px) {
+      .login-layout {
+        grid-template-columns: 1fr;
+        padding: 32px 20px 40px;
+        gap: 28px;
+      }
+      .login-copy { padding-top: 12px; max-width: none; }
+      .login-copy .lead { max-width: none; }
+      .login-shell {
+        margin-top: 12px;
+        justify-self: stretch;
+        width: 100%;
+        max-width: 420px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+    }
+  </style>
+</head>
+<body class="login-page">
+  <div class="login-layout">
+    <section class="login-copy" aria-label="About GST Desk">
+      <p class="eyebrow">GST Desk</p>
+      <h1>Where you can log in to see whose GST is filed — and whose is still open.</h1>
+      <p class="lead">One place for company follow-ups, WhatsApp asks, and month-end filing ticks.</p>
+      <ul class="points">
+        <li>Send WhatsApp messages one-by-one or in bulk</li>
+        <li>Mark GST filed with a tap before the 11th</li>
+        <li>See whose return is still open on the dashboard</li>
+      </ul>
+    </section>
+
+    <div class="login-shell">
+      <main class="login-card" aria-labelledby="login-title">
+        <div class="mark" aria-hidden="true">G</div>
+        <div>
+          <h2 id="login-title">Admin login</h2>
+          <p class="sub">Sign in to open the desk.</p>
+        </div>
+        <form id="f" onsubmit="return go(event)">
+          <label class="field" for="user">
+            <span>Username</span>
+            <input id="user" name="username" autocomplete="username" required value="admin">
+          </label>
+          <label class="field" for="pass">
+            <span>Password</span>
+            <input id="pass" name="password" type="password" autocomplete="current-password" required>
+          </label>
+          <p class="msg" id="msg" role="status"></p>
+          <button type="submit" class="primary" id="btn">Sign in</button>
+        </form>
+        <p class="hint">Admin access only · Keep this password private</p>
+      </main>
+    </div>
+  </div>
+<script>
+  function go(ev) {
+    ev.preventDefault();
+    var msg = document.getElementById('msg');
+    var btn = document.getElementById('btn');
+    msg.textContent = '';
+    msg.className = 'msg';
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+    fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('user').value,
+        password: document.getElementById('pass').value
+      })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) {
+          msg.textContent = res.j.detail || 'Wrong username or password.';
+          msg.className = 'msg err';
+          btn.disabled = false;
+          btn.textContent = 'Sign in';
+          return;
+        }
+        msg.textContent = 'Signed in. Opening desk…';
+        msg.className = 'msg ok';
+        location.href = '/';
+      }).catch(function () {
+        msg.textContent = 'Server is off. Start uvicorn on port 8000.';
+        msg.className = 'msg err';
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+      });
+    return false;
+  }
+</script>
+</body>
+</html>

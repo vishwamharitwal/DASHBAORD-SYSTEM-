@@ -1,0 +1,24 @@
+---
+description: GST Desk project truth — prevent context loss and hallucination
+alwaysApply: true
+---
+
+# GST Desk context
+
+Before coding, read `AGENTS.md` in the project root. Treat it as source of truth.
+
+## Do not forget
+
+- Product is a **GST desk** (companies, WhatsApp chase, GST filing ticks until the 11th).
+- Stack: FastAPI `main.py` + plain HTML/CSS/JS. No new framework unless asked.
+- Login `admin` / `admin`. Gate all desk routes.
+- Desk row buttons: Send + Delete only. WhatsApp dialog: Record voice note only (green; Stop = red). No Choose File.
+- No Pending/Asked/Filed status workflow. Tick field `returned` = GST filed this month only.
+- English UI. Google Sheet is the planned DB; not wired yet. WhatsApp send is still sample.
+- Run only: `.venv\Scripts\python -m uvicorn main:app --port 8000`
+
+## Do not hallucinate
+
+- Do not invent APIs, screens, or “already connected” Sheet/WhatsApp.
+- Do not restore Pending/Asked/Filed status, Reply, Filed button, or Choose File.
+- Verify in files before claiming behavior. Restart server after `main.py` edits.

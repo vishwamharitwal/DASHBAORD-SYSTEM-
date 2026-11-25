@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GST Desk</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/desk.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>GST Desk</strong>
+      <small>Monthly return follow-up</small>
+    </div>
+    <a class="nav primary" href="/dashboard">Dashboard</a>
+    <a class="nav soft" href="/files">GST filing</a>
+    <input class="search" id="q" placeholder="Search name, phone, GSTIN" oninput="render()" aria-label="Search company">
+    <button type="button" class="ghost" onclick="selectAll()">Select all</button>
+    <button type="button" class="ghost" onclick="clearAll()">Clear all</button>
+    <button type="button" class="ghost" id="addbtn" onclick="toggleAdd()">Add client</button>
+    <span class="spacer"></span>
+    <span class="count" id="counts"></span>
+    <button type="button" class="ghost" onclick="logout()">Logout</button>
+  </header>
+
+  <button type="button" class="primary" id="ping" hidden onclick="openWa()">WhatsApp selected</button>
+
+  <dialog id="wa">
+    <form id="waform" onsubmit="return sendWa(event)">
+      <h2>WhatsApp</h2>
+      <p id="wawho"></p>
+      <textarea id="wamsg" rows="4" aria-label="Message"></textarea>
+      <div class="voice-row">
+        <button type="button" class="rec-btn" id="rec" onclick="record()">Record voice note</button>
+        <audio id="clip" controls hidden></audio>
+      </div>
+      <div class="acts">
+        <button type="button" class="ghost" onclick="document.getElementById('wa').close()">Close</button>
+        <button type="submit" class="primary">Send</button>
+      </div>
+    </form>
+  </dialog>
+
+  <form id="addform" hidden onsubmit="return addClient(event)">
+    <input id="cname" required placeholder="Company" aria-label="Company">
+    <input id="cphone" required placeholder="Phone" aria-label="Phone" inputmode="tel">
+    <input id="cgst" placeholder="GSTIN" aria-label="GSTIN">
+    <button type="submit" class="primary">Save</button>
+  </form>
+
+  <div class="msg" id="msg" role="status"></div>
+
+  <div class="shell">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>S.No</th>
+            <th>Company</th>
+            <th>Phone</th>
+            <th>GSTIN</th>
+            <th>Filing</th>
+            <th>Last</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+  var rows = [];
+  var picked = {};
+  var waIds = [];
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function setMsg(text, kind) {
+    var el = document.getElementById('msg');
+    el.textContent = text || '';
+    el.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function visible() {
+    var q = document.getElementById('q').value.toLowerCase();
+    return rows.filter(function (r) {
+      return (r.company + ' ' + r.phone + ' ' + r.gstin).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function render() {
+    var list = visible();
+    var html = '';
+    var byIndex = rows.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
+      return list.indexOf(x.r) !== -1;
+    });
+    byIndex.forEach(function (x, sno) {
+      var r = x.r;
+      var file = r.file ? ' <a href="' + esc(r.file) + '" target="_blank" rel="noopener">file</a>' : '';
+      var n = Object.keys(picked).length;
+      html += '<tr><td class="pick"><input type="checkbox" aria-label="Select ' + esc(r.company) + '"' +
+        (picked[x.i] ? ' checked' : '') + ' onchange="pick(' + x.i + ', this.checked)"></td>' +
+        '<td class="sno">' + (sno + 1) + '</td>' +
+        '<td class="name">' + esc(r.company) + '</td>' +
+        '<td class="mono">' + esc(r.phone) + '</td>' +
+        '<td class="mono">' + esc(r.gstin) + '</td>' +
+        '<td>' + (r.returned
+          ? '<span class="badge filing-yes">GST filed</span>'
+          : '<span class="badge filing-no">Not filed</span>') + '</td>' +
+        '<td>' + esc(r.lastOut) + (r.lastIn ? '<br><span class="count">' + esc(r.lastIn) + '</span>' : '') + file + '</td>' +
+        '<td><div class="row-acts">' +
+        '<button type="button" class="primary" onclick="one(' + x.i + ')">Send</button>' +
+        '<button type="button" class="danger" onclick="del(' + x.i + ')">Delete</button>' +
+        '</div></td></tr>';
+    });
+    document.getElementById('tb').innerHTML = html || '<tr><td colspan="8" class="empty">No companies match this search.</td></tr>';
+    document.getElementById('counts').textContent = list.length + (list.length === 1 ? ' company' : ' companies');
+    var n = Object.keys(picked).length;
+    document.getElementById('ping').hidden = n === 0;
+    document.getElementById('ping').textContent = n ? ('WhatsApp selected (' + n + ')') : 'WhatsApp selected';
+  }
+
+  function selectAll() {
+    visible().forEach(function (r) {
+      var i = rows.indexOf(r);
+      if (i >= 0) picked[i] = true;
+    });
+    render();
+  }
+
+  function clearAll() {
+    picked = {};
+    render();
+  }
+
+  function pick(i, on) {
+    if (on) picked[i] = true;
+    else delete picked[i];
+    render();
+  }
+
+  function openWaFor(ids) {
+    waIds = ids.map(Number).filter(function (i) { return i >= 0 && i < rows.length; });
+    if (!waIds.length) return;
+    document.getElementById('wawho').textContent = waIds.map(function (i) { return rows[i].company; }).join(', ');
+    document.getElementById('wamsg').value = 'Please send the GST documents. A PDF or a voice note is fine.';
+    document.getElementById('clip').removeAttribute('src');
+    document.getElementById('clip').hidden = true;
+    document.getElementById('rec').textContent = 'Record voice note';
+    document.getElementById('rec').classList.remove('recording');
+    document.getElementById('wa').showModal();
+  }
+
+  function openWa() {
+    openWaFor(Object.keys(picked));
+  }
+
+  function record() {
+    var btn = document.getElementById('rec');
+    if (window._rec && window._rec.state === 'recording') {
+      window._rec.stop();
+      btn.textContent = 'Record voice note';
+      btn.classList.remove('recording');
+      return;
+    }
+    if (!navigator.mediaDevices) {
+      setMsg('Microphone not available in this browser.', 'err');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var chunks = [];
+      var rec = new MediaRecorder(stream);
+      window._rec = rec;
+      rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        var audio = document.getElementById('clip');
+        audio.src = URL.createObjectURL(new Blob(chunks, { type: 'audio/webm' }));
+        audio.hidden = false;
+      };
+      rec.start();
+      btn.textContent = 'Stop recording';
+      btn.classList.add('recording');
+    }).catch(function () {
+      setMsg('Allow microphone access to record a voice note.', 'err');
+    });
+  }
+
+  function hasVoice() {
+    return !!document.getElementById('clip').getAttribute('src');
+  }
+
+  function sendWa(ev) {
+    ev.preventDefault();
+    if (!waIds.length) return false;
+    fetch('/api/send-many', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ids: waIds,
+        message: document.getElementById('wamsg').value,
+        voice: hasVoice()
+      })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      setMsg(res.note || res.detail || '', res.ok ? 'ok' : 'err');
+      document.getElementById('wa').close();
+      picked = {};
+      waIds = [];
+      load();
+    });
+    return false;
+  }
+
+  function logout() {
+    fetch('/api/logout', { method: 'POST' }).finally(function () {
+      location.href = '/login';
+    });
+  }
+
+  function load() {
+    fetch('/api/companies').then(function (r) {
+      if (r.status === 401) { location.href = '/login'; return null; }
+      if (!r.ok) throw new Error('api');
+      return r.json();
+    }).then(function (list) {
+      if (!list) return;
+      rows = list;
+      picked = {};
+      render();
+    }).catch(function () {
+      setMsg('Server is off. Run: .venv/Scripts/python -m uvicorn main:app --port 8000', 'err');
+    });
+  }
+
+  function post(url) {
+    return fetch(url, { method: 'POST' }).then(function (r) { return r.json(); }).then(function (res) {
+      setMsg(res.note || '', 'ok');
+      load();
+    });
+  }
+
+  function one(i) { openWaFor([i]); }
+
+  function toggleAdd() {
+    var form = document.getElementById('addform');
+    form.hidden = !form.hidden;
+    if (!form.hidden) document.getElementById('cname').focus();
+  }
+
+  function addClient(ev) {
+    ev.preventDefault();
+    fetch('/api/clients', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        company: document.getElementById('cname').value,
+        phone: document.getElementById('cphone').value,
+        gstin: document.getElementById('cgst').value
+      })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        setMsg(res.j.note || res.j.detail || 'Could not add.', res.ok ? 'ok' : 'err');
+        if (!res.ok) return;
+        document.getElementById('addform').reset();
+        load();
+      });
+    return false;
+  }
+
+  function del(i) {
+    if (!window.confirm('Delete ' + rows[i].company + '?')) return;
+    fetch('/api/clients/' + i, { method: 'DELETE' }).then(function (r) { return r.json(); }).then(function (res) {
+      setMsg(res.note || res.detail || '', 'ok');
+      load();
+    });
+  }
+
+  load();
+</script>
+</body>
+</html>
