@@ -14,7 +14,8 @@ Internal desk for ~500 GST client companies.
 ## Stack (do not invent another)
 
 - FastAPI + uvicorn (`main.py`)
-- Plain HTML/CSS/JS: `index.html`, `dashboard.html`, `files.html`, `login.html`, `desk.css`
+- React + TypeScript + Vite (`frontend/src/*`, built to `frontend/dist/`)
+  - Build UI: `cd frontend && npm run build` (or dev server `npm run dev` on `:5173` with `/api` proxy)
 - In-memory `rows` until Google Sheet is wired
 - Official WhatsApp Cloud API later (token stays on server, never in browser)
 - Run: `.venv\Scripts\python -m uvicorn main:app --port 8000`

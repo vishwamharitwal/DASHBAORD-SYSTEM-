@@ -7,11 +7,17 @@ Login:   admin / admin
 
 import secrets
 from datetime import date
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI()
+DIST_DIR = Path("frontend/dist")
+ASSETS_DIR = DIST_DIR / "assets"
+if ASSETS_DIR.is_dir():
+    app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
 
 ADMIN_USER = "admin"
 ADMIN_PASS = "admin"
@@ -29,7 +35,7 @@ rows = [
     {"company": "Das Logistics", "phone": "919811110008", "gstin": "19AABCD2210E1Z9", "lastOut": "", "lastIn": "", "file": ""},
 ]
 
-OPEN = {"/login", "/api/login", "/desk.css"}
+OPEN = {"/login", "/api/login"}
 
 
 def logged_in(request: Request):
@@ -39,7 +45,7 @@ def logged_in(request: Request):
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     path = request.url.path
-    if path in OPEN:
+    if path in OPEN or path.startswith("/assets/"):
         return await call_next(request)
     if not logged_in(request):
         if path.startswith("/api/"):
@@ -96,11 +102,18 @@ def norm_phone(p):
     return d
 
 
+def spa():
+    index = DIST_DIR / "index.html"
+    if not index.is_file():
+        raise HTTPException(503, "UI not built. Run: cd frontend && npm run build")
+    return FileResponse(index)
+
+
 @app.get("/login")
 def login_page(request: Request):
     if logged_in(request):
         return RedirectResponse("/", status_code=303)
-    return FileResponse("login.html")
+    return spa()
 
 
 @app.post("/api/login")
@@ -128,22 +141,17 @@ def api_logout(request: Request):
 
 @app.get("/")
 def home():
-    return FileResponse("index.html")
+    return spa()
 
 
 @app.get("/dashboard")
 def dashboard():
-    return FileResponse("dashboard.html")
+    return spa()
 
 
 @app.get("/files")
 def files():
-    return FileResponse("files.html")
-
-
-@app.get("/desk.css")
-def desk_css():
-    return FileResponse("desk.css", media_type="text/css")
+    return spa()
 
 
 @app.get("/api/companies")
