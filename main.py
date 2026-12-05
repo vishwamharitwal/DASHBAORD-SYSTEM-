@@ -80,17 +80,23 @@ def row(i):
 
 
 def sync_rows():
-    if mongo.enabled():
-        rows[:] = mongo.load_rows(seed=rows)
-    elif sheet.enabled():
-        rows[:] = sheet.load_rows()
+    try:
+        if mongo.enabled():
+            rows[:] = mongo.load_rows(seed=rows)
+        elif sheet.enabled():
+            rows[:] = sheet.load_rows()
+    except Exception as exc:
+        raise HTTPException(500, f"Database error: {exc}")
 
 
 def persist_rows():
-    if mongo.enabled():
-        mongo.save_rows(rows)
-    elif sheet.enabled():
-        sheet.save_rows(rows)
+    try:
+        if mongo.enabled():
+            mongo.save_rows(rows)
+        elif sheet.enabled():
+            sheet.save_rows(rows)
+    except Exception as exc:
+        raise HTTPException(500, f"Database save error: {exc}")
 
 
 last_reset = ""

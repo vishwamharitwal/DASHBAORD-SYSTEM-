@@ -22,8 +22,8 @@ export function DashboardPage() {
       .then((list) => {
         if (list) setRows(list);
       })
-      .catch(() => {
-        setErrMsg("Server is off. Open http://127.0.0.1:8000.");
+      .catch((err) => {
+        setErrMsg(err instanceof Error ? err.message : "Server is off. Open http://127.0.0.1:8000.");
       })
       .finally(() => setLoading(false));
   }, []);

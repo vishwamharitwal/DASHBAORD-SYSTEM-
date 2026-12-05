@@ -70,8 +70,11 @@ export function DeskPage() {
       if (!list) return;
       setRows(list);
       setPicked({});
-    } catch {
-      setMsg({ text: "Server is off. Run: .venv/Scripts/python -m uvicorn main:app --port 8000", kind: "err" });
+    } catch (err) {
+      setMsg({
+        text: err instanceof Error ? err.message : "Server is off. Run: .venv/Scripts/python -m uvicorn main:app --port 8000",
+        kind: "err",
+      });
     } finally {
       setLoading(false);
     }

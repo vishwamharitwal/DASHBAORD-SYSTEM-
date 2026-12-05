@@ -17,8 +17,8 @@ export function FilesPage() {
     try {
       const list = await apiJson<Company[]>("/api/companies");
       if (list) setRows(list);
-    } catch {
-      setMsg({ text: "Server is off.", kind: "err" });
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : "Server is off.", kind: "err" });
     } finally {
       setLoading(false);
     }
