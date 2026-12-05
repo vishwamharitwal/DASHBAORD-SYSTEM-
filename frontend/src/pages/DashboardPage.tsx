@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
-import { AlertCircle, Building2, CheckCircle2, Clock3, Search } from "lucide-react";
-import { apiJson, Company, matchesSearch } from "../api";
+import { AlertCircle, ArrowUpRight, Building2, CheckCircle2, Clock3, Search } from "lucide-react";
+import { apiJson, Company, matchesSearch, navigate } from "../api";
 import { AppShell } from "../components/AppShell";
+import CountUp from "../components/reactbits/CountUp";
+import SpotlightCard from "../components/reactbits/SpotlightCard";
 
 type FilterKey = "All" | "late" | "done";
 
@@ -27,13 +28,42 @@ export function DashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const totalCount = rows.length;
   const doneCount = rows.filter((r) => r.returned).length;
-  const lateCount = rows.length - doneCount;
+  const lateCount = totalCount - doneCount;
+  const donePct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+  const latePct = totalCount ? 100 - donePct : 0;
+  const chasedCount = rows.filter((r) => Boolean(r.lastOut)).length;
+  const repliedCount = rows.filter((r) => Boolean(r.lastIn || r.file)).length;
 
   const kpis = [
-    { key: "All" as const, label: "Companies", value: rows.length, cls: "k-all", Icon: Building2 },
-    { key: "late" as const, label: "Not filed", value: lateCount, cls: "k-late", Icon: Clock3 },
-    { key: "done" as const, label: "GST filed", value: doneCount, cls: "k-Filed", Icon: CheckCircle2 },
+    {
+      key: "All" as const,
+      label: "Companies",
+      sub: "Total tracked clients",
+      value: totalCount,
+      tone: "blue",
+      spot: "#2563eb",
+      Icon: Building2,
+    },
+    {
+      key: "late" as const,
+      label: "Not filed",
+      sub: `${latePct}% still open`,
+      value: lateCount,
+      tone: "red",
+      spot: "#dc2626",
+      Icon: Clock3,
+    },
+    {
+      key: "done" as const,
+      label: "GST filed",
+      sub: `${donePct}% completed`,
+      value: doneCount,
+      tone: "teal",
+      spot: "#0f766e",
+      Icon: CheckCircle2,
+    },
   ];
 
   const pieParts = [
@@ -41,8 +71,8 @@ export function DashboardPage() {
     { label: "GST filed", count: doneCount, color: "#059669" },
   ].filter((p) => p.count > 0);
 
-  const total = rows.length || 1;
-  let pieBg = "#d9d2c6";
+  const total = totalCount || 1;
+  let pieBg = "#e2e8f0";
   if (pieParts.length === 1) {
     pieBg = pieParts[0].color;
   } else if (pieParts.length > 1) {
@@ -59,14 +89,19 @@ export function DashboardPage() {
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
+  const todayDate = now.getDate();
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const nextReset =
-    now.getDate() < 11
+    todayDate < 11
       ? `11 ${MONTH_NAMES[month]} ${year}`
       : month === 11
         ? `11 Jan ${year + 1}`
         : `11 ${MONTH_NAMES[month + 1]} ${year}`;
+
+  const daysLeft = 11 - todayDate;
+  const countdownText =
+    daysLeft > 0 ? `${daysLeft}d to 11th` : daysLeft === 0 ? "Due today" : "Reset window";
 
   const visibleRows = rows.filter((r) => {
     if (!matchesSearch(r, query)) return false;
@@ -105,59 +140,112 @@ export function DashboardPage() {
       )}
 
       <div className="kpis">
-        {kpis.map(({ key, label, value, cls, Icon }) => (
-          <motion.button
-            key={key}
-            type="button"
-            className={`kpi ${cls}`}
-            aria-pressed={current === key}
-            onClick={() => toggleFilter(key)}
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.99 }}
-            transition={{ duration: 0.14 }}
-          >
-            <div className="kpi-top">
-              <b>{value}</b>
-              <Icon size={20} strokeWidth={2} style={{ opacity: 0.85 }} aria-hidden="true" />
-            </div>
-            <span>{label}</span>
-          </motion.button>
-        ))}
+        {kpis.map(({ key, label, sub, value, tone, spot, Icon }) => {
+          const active = current === key;
+          return (
+            <SpotlightCard
+              key={key}
+              theme="light"
+              spotlightColor={spot}
+              intensity={0.14}
+              borderGlow={0.75}
+              spotlightSize={220}
+              className={`kpi-spot ${tone}${active ? " is-active" : ""}`}
+            >
+              <button
+                type="button"
+                className="kpi-btn"
+                aria-pressed={active}
+                onClick={() => toggleFilter(key)}
+              >
+                <div className="kpi-head">
+                  <span className="kpi-label">{label}</span>
+                  <span className={`kpi-ico ${tone}`} aria-hidden="true">
+                    <Icon size={17} strokeWidth={2} />
+                  </span>
+                </div>
+                <div className="kpi-val">
+                  <CountUp to={value} duration={0.7} trigger="load" />
+                </div>
+                <span className="kpi-sub">{sub}</span>
+              </button>
+            </SpotlightCard>
+          );
+        })}
       </div>
 
       <div className="grid">
-        <section className="panel panel-pad">
-          <h2>GST filing</h2>
-          <div className="donut-wrap">
-            <div
-              className="donut-pie"
-              role="img"
-              aria-label="GST filing share"
-              style={{ background: pieBg }}
-            />
-            <ul className="legend">
-              {pieParts.length === 0 ? (
-                <li>No data</li>
-              ) : (
-                pieParts.map((p) => (
-                  <li key={p.label}>
-                    <i style={{ background: p.color }} />
-                    {p.label} · {p.count}
-                  </li>
-                ))
-              )}
-            </ul>
+        <section className="panel panel-pad filing-overview">
+          <div className="panel-head-row">
+            <h2>GST filing progress</h2>
+            <div className="panel-actions">
+              <button type="button" className="ghost sm-btn" onClick={() => navigate("/files")}>
+                <span>Mark filed</span>
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </button>
+              <button type="button" className="primary sm-btn" onClick={() => navigate("/")}>
+                <span>Chase on Desk</span>
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="overview-body">
+            <div className="donut-box">
+              <div
+                className="donut-pie"
+                role="img"
+                aria-label={`GST filed ${donePct}%`}
+                style={{ background: pieBg }}
+              />
+              <div className="donut-center">
+                <strong>
+                  <CountUp to={donePct} suffix="%" duration={0.8} trigger="load" />
+                </strong>
+                <span>Filed</span>
+              </div>
+            </div>
+
+            <div className="overview-stats">
+              <ul className="legend">
+                {pieParts.length === 0 ? (
+                  <li>No data</li>
+                ) : (
+                  pieParts.map((p) => (
+                    <li key={p.label}>
+                      <i style={{ background: p.color }} />
+                      <span>{p.label}</span>
+                      <b>{p.count}</b>
+                    </li>
+                  ))
+                )}
+              </ul>
+
+              <div className="mini-metrics">
+                <div className="mini-stat">
+                  <span>Chased on WhatsApp</span>
+                  <b>{chasedCount} / {totalCount}</b>
+                </div>
+                <div className="mini-stat">
+                  <span>Docs / reply received</span>
+                  <b>{repliedCount} / {totalCount}</b>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
         <section className="panel panel-pad">
-          <h2>{MONTH_NAMES[month]} {year}</h2>
+          <div className="panel-head-row">
+            <h2>{MONTH_NAMES[month]} {year}</h2>
+            <span className={`due-pill${daysLeft <= 3 ? " urgent" : ""}`}>{countdownText}</span>
+          </div>
           <div className="cal">
             {DAY_NAMES.map((d) => <em key={d}>{d}</em>)}
             {Array.from({ length: firstDay }, (_, i) => <b key={`empty-${i}`} />)}
             {Array.from({ length: daysInMonth }, (_, idx) => {
               const day = idx + 1;
-              const cls = [day === 11 ? "due" : "", day === now.getDate() ? "today" : ""]
+              const cls = [day === 11 ? "due" : "", day === todayDate ? "today" : ""]
                 .filter(Boolean)
                 .join(" ");
               return <b key={day} className={cls}>{day}</b>;
@@ -175,17 +263,18 @@ export function DashboardPage() {
               <th>Company</th>
               <th>Phone</th>
               <th>GSTIN</th>
+              <th>Last contacted</th>
               <th>GST</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} className="empty">Loading companies…</td>
+                <td colSpan={6} className="empty">Loading companies…</td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="empty">No companies match this filter.</td>
+                <td colSpan={6} className="empty">No companies match this filter.</td>
               </tr>
             ) : (
               visibleRows.map((r, i) => (
@@ -194,8 +283,11 @@ export function DashboardPage() {
                   <td className="name">{r.company}</td>
                   <td className="mono">{r.phone}</td>
                   <td className="mono">{r.gstin}</td>
-                  <td className={r.returned ? "file-ok" : "file-late"}>
-                    {r.returned ? "GST filed" : "Not filed"}
+                  <td className="count">{r.lastOut || "Not yet"}</td>
+                  <td>
+                    <span className={`badge ${r.returned ? "filing-yes" : "filing-no"}`}>
+                      {r.returned ? "GST filed" : "Not filed"}
+                    </span>
                   </td>
                 </tr>
               ))

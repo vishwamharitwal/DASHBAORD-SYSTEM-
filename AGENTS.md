@@ -16,7 +16,7 @@ Internal desk for ~500 GST client companies.
 - FastAPI + uvicorn (`main.py`)
 - React + TypeScript + Vite (`frontend/src/*`, built to `frontend/dist/`)
   - Build UI: `cd frontend && npm run build` (or dev server `npm run dev` on `:5173` with `/api` proxy)
-- In-memory `rows` until Google Sheet is wired
+- MongoDB Atlas (`mongo.py` via `MONGODB_URI` in `.env`, `gst_desk.clients`); Google Sheet optional (`sheet.py`); in-memory `rows` fallback if neither configured
 - Official WhatsApp Cloud API later (token stays on server, never in browser)
 - Run: `.venv\Scripts\python -m uvicorn main:app --port 8000`
 - Open: `http://127.0.0.1:8000`

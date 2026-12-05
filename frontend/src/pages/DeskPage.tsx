@@ -1,21 +1,58 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertCircle, CheckCircle2, Mic, Plus, Search, Send, Square, Trash2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
+  FileText,
+  KeyRound,
+  Mic,
+  Phone,
+  Plus,
+  Save,
+  Search,
+  Send,
+  Square,
+  Trash2,
+  User,
+  X,
+} from "lucide-react";
 import { apiJson, Company, matchesSearch } from "../api";
 import { AppShell } from "../components/AppShell";
 
 const DEFAULT_WA_MSG = "Please send the GST documents. A PDF or a voice note is fine.";
+const FREQUENCIES = ["Monthly", "Quarterly"] as const;
+const RETURN_TYPES = ["GSTR-1", "GSTR-2", "GSTR-3B", "GSTR-1 & 3B"] as const;
 
 export function DeskPage() {
   const [rows, setRows] = useState<Company[]>([]);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Record<number, boolean>>({});
   const [showAdd, setShowAdd] = useState(false);
+
   const [cname, setCname] = useState("");
   const [cphone, setCphone] = useState("");
   const [cgst, setCgst] = useState("");
+  const [cfreq, setCfreq] = useState<string>("Monthly");
+  const [creturn, setCreturn] = useState<string>("GSTR-1");
+  const [cportalId, setCportalId] = useState("");
+  const [cportalPass, setCportalPass] = useState("");
+  const [showAddPass, setShowAddPass] = useState(false);
+
   const [msg, setMsg] = useState<{ text: string; kind: "" | "ok" | "err" }>({ text: "", kind: "" });
   const [loading, setLoading] = useState(true);
+
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [dFreq, setDFreq] = useState("Monthly");
+  const [dReturn, setDReturn] = useState("GSTR-1");
+  const [dPortalId, setDPortalId] = useState("");
+  const [dPortalPass, setDPortalPass] = useState("");
+  const [dNotes, setDNotes] = useState("");
+  const [showDrawerPass, setShowDrawerPass] = useState(false);
+  const [savingDetail, setSavingDetail] = useState(false);
 
   const [waIds, setWaIds] = useState<number[]>([]);
   const [waText, setWaText] = useState(DEFAULT_WA_MSG);
@@ -44,11 +81,57 @@ export function DeskPage() {
     void load();
   }, []);
 
+  function openDrawer(i: number) {
+    const r = rows[i];
+    if (!r) return;
+    setActiveIdx(i);
+    setDFreq(r.frequency || "Monthly");
+    setDReturn(r.returnType || "GSTR-1");
+    setDPortalId(r.portalId || "");
+    setDPortalPass(r.portalPass || "");
+    setDNotes(r.notes || "");
+    setShowDrawerPass(false);
+  }
+
+  async function saveDetails(ev: FormEvent) {
+    ev.preventDefault();
+    if (activeIdx === null) return;
+    setSavingDetail(true);
+    try {
+      const res = await apiJson(`/api/clients/${activeIdx}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          frequency: dFreq,
+          returnType: dReturn,
+          portalId: dPortalId,
+          portalPass: dPortalPass,
+          notes: dNotes,
+        }),
+      });
+      if (!res) return;
+      setMsg({ text: res.note || "Updated.", kind: "ok" });
+      await load();
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : "Could not update.", kind: "err" });
+    } finally {
+      setSavingDetail(false);
+    }
+  }
+
+  function copyText(val: string, label: string) {
+    if (!val) return;
+    void navigator.clipboard.writeText(val).then(() => {
+      setMsg({ text: `${label} copied.`, kind: "ok" });
+    });
+  }
+
   const visibleRows = rows
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => matchesSearch(r, query));
 
   const pickedCount = Object.keys(picked).length;
+  const activeClient = activeIdx !== null ? rows[activeIdx] : null;
 
   function selectAll() {
     const next: Record<number, boolean> = { ...picked };
@@ -85,13 +168,25 @@ export function DeskPage() {
       const res = await apiJson("/api/clients", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company: cname, phone: cphone, gstin: cgst }),
+        body: JSON.stringify({
+          company: cname,
+          phone: cphone,
+          gstin: cgst,
+          frequency: cfreq,
+          returnType: creturn,
+          portalId: cportalId,
+          portalPass: cportalPass,
+        }),
       });
       if (!res) return;
       setMsg({ text: res.note || "Added.", kind: "ok" });
       setCname("");
       setCphone("");
       setCgst("");
+      setCfreq("Monthly");
+      setCreturn("GSTR-1");
+      setCportalId("");
+      setCportalPass("");
       await load();
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Could not add.", kind: "err" });
@@ -103,6 +198,7 @@ export function DeskPage() {
     try {
       const res = await apiJson(`/api/clients/${i}`, { method: "DELETE" });
       if (!res) return;
+      if (activeIdx === i) setActiveIdx(null);
       setMsg({ text: res.note || "", kind: "ok" });
       await load();
     } catch (err) {
@@ -190,7 +286,7 @@ export function DeskPage() {
     <AppShell
       path="/"
       title="GST Desk"
-      subtitle="Monthly return follow-up"
+      subtitle="Tap any client row to view or edit return type & portal login"
       toolbar={
         <>
           <div className="search-wrap">
@@ -247,6 +343,35 @@ export function DeskPage() {
               value={cgst}
               onChange={(e) => setCgst(e.target.value)}
             />
+            <select aria-label="Filing frequency" value={cfreq} onChange={(e) => setCfreq(e.target.value)}>
+              {FREQUENCIES.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+            <select aria-label="Return type" value={creturn} onChange={(e) => setCreturn(e.target.value)}>
+              {RETURN_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <input
+              placeholder="Portal ID"
+              aria-label="GST Portal ID"
+              value={cportalId}
+              onChange={(e) => setCportalId(e.target.value)}
+            />
+            <div className="pass-wrap">
+              <input
+                type={showAddPass ? "text" : "password"}
+                placeholder="Portal Password"
+                aria-label="GST Portal Password"
+                value={cportalPass}
+                onChange={(e) => setCportalPass(e.target.value)}
+              />
+              <button
+                type="button"
+                className="eye-btn"
+                aria-label={showAddPass ? "Hide password" : "Show password"}
+                onClick={() => setShowAddPass((v) => !v)}
+              >
+                {showAddPass ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
             <button type="submit" className="primary">Save</button>
           </motion.form>
         )}
@@ -277,6 +402,7 @@ export function DeskPage() {
               <th>Company</th>
               <th>Phone</th>
               <th>GSTIN</th>
+              <th>Plan</th>
               <th>Filing</th>
               <th>Last</th>
               <th aria-label="Actions" />
@@ -285,16 +411,20 @@ export function DeskPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} className="empty">Loading companies…</td>
+                <td colSpan={9} className="empty">Loading companies…</td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="empty">No companies match this search.</td>
+                <td colSpan={9} className="empty">No companies match this search.</td>
               </tr>
             ) : (
               visibleRows.map(({ r, i }, sno) => (
-                <tr key={`${r.company}-${i}`} className={picked[i] ? "row-picked" : undefined}>
-                  <td className="pick">
+                <tr
+                  key={`${r.company}-${i}`}
+                  className={`clickable-row${picked[i] ? " row-picked" : ""}${activeIdx === i ? " row-active" : ""}`}
+                  onClick={() => openDrawer(i)}
+                >
+                  <td className="pick" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label={`Select ${r.company}`}
@@ -306,6 +436,11 @@ export function DeskPage() {
                   <td className="name">{r.company}</td>
                   <td className="mono">{r.phone}</td>
                   <td className="mono">{r.gstin}</td>
+                  <td>
+                    <span className="plan-pill">
+                      {r.frequency || "Monthly"} · {r.returnType || "GSTR-1"}
+                    </span>
+                  </td>
                   <td>
                     <span className={`badge ${r.returned ? "filing-yes" : "filing-no"}`}>
                       {r.returned ? "GST filed" : "Not filed"}
@@ -322,11 +457,18 @@ export function DeskPage() {
                     {r.file && (
                       <>
                         {" "}
-                        <a href={r.file} target="_blank" rel="noopener noreferrer">file</a>
+                        <a
+                          href={r.file}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          file
+                        </a>
                       </>
                     )}
                   </td>
-                  <td>
+                  <td onClick={(e) => e.stopPropagation()}>
                     <div className="row-acts">
                       <button type="button" className="primary" onClick={() => openWaFor([i])}>
                         <Send size={13} strokeWidth={2} aria-hidden="true" />
@@ -344,6 +486,185 @@ export function DeskPage() {
           </tbody>
         </table>
       </div>
+
+      <AnimatePresence>
+        {activeClient && activeIdx !== null && (
+          <>
+            <motion.div
+              className="drawer-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setActiveIdx(null)}
+            />
+            <motion.aside
+              className="detail-drawer"
+              aria-label="Client details"
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div className="drawer-head">
+                <div className="drawer-tags">
+                  <span className="mono tag-chip">{activeClient.gstin || "No GSTIN"}</span>
+                  <span className="tag-chip">{dFreq}</span>
+                  <span className="tag-chip">{dReturn}</span>
+                </div>
+                <div className="drawer-head-acts">
+                  <button
+                    type="button"
+                    className="danger sm-btn"
+                    onClick={() => void deleteClient(activeIdx)}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                    <span>Delete</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost sm-btn"
+                    aria-label="Close details"
+                    onClick={() => setActiveIdx(null)}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="drawer-title">
+                <h2>{activeClient.company}</h2>
+                <p>Phone: {activeClient.phone}</p>
+              </div>
+
+              <form className="drawer-body" onSubmit={saveDetails}>
+                <div className="detail-card status-card">
+                  <div>
+                    <span className="detail-lbl">Current GST Filing Status</span>
+                    <span className={`badge ${activeClient.returned ? "filing-yes" : "filing-no"}`}>
+                      {activeClient.returned ? "GST filed" : "Not filed"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="primary sm-btn"
+                    onClick={() => openWaFor([activeIdx])}
+                  >
+                    <Send size={13} aria-hidden="true" />
+                    <span>Send WhatsApp</span>
+                  </button>
+                </div>
+
+                <div className="detail-grid">
+                  <div className="detail-card">
+                    <span className="detail-lbl"><Phone size={13} aria-hidden="true" /> Phone</span>
+                    <strong className="mono">{activeClient.phone}</strong>
+                  </div>
+                  <div className="detail-card">
+                    <span className="detail-lbl"><FileText size={13} aria-hidden="true" /> GSTIN</span>
+                    <strong className="mono">{activeClient.gstin || "—"}</strong>
+                  </div>
+
+                  <label className="detail-card">
+                    <span className="detail-lbl"><Calendar size={13} aria-hidden="true" /> Filing Frequency</span>
+                    <select value={dFreq} onChange={(e) => setDFreq(e.target.value)}>
+                      {FREQUENCIES.map((f) => <option key={f} value={f}>{f}</option>)}
+                    </select>
+                  </label>
+
+                  <label className="detail-card">
+                    <span className="detail-lbl"><FileText size={13} aria-hidden="true" /> Return Type</span>
+                    <select value={dReturn} onChange={(e) => setDReturn(e.target.value)}>
+                      {RETURN_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="detail-grid">
+                  <div className="detail-card">
+                    <span className="detail-lbl"><User size={13} aria-hidden="true" /> GST Portal ID</span>
+                    <div className="cred-row">
+                      <input
+                        placeholder="Enter portal username"
+                        value={dPortalId}
+                        onChange={(e) => setDPortalId(e.target.value)}
+                      />
+                      {dPortalId && (
+                        <button
+                          type="button"
+                          className="eye-btn"
+                          aria-label="Copy Portal ID"
+                          onClick={() => copyText(dPortalId, "Portal ID")}
+                        >
+                          <Copy size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="detail-card">
+                    <span className="detail-lbl"><KeyRound size={13} aria-hidden="true" /> Portal Password</span>
+                    <div className="cred-row">
+                      <input
+                        type={showDrawerPass ? "text" : "password"}
+                        placeholder="Enter portal password"
+                        value={dPortalPass}
+                        onChange={(e) => setDPortalPass(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="eye-btn"
+                        aria-label={showDrawerPass ? "Hide password" : "Show password"}
+                        onClick={() => setShowDrawerPass((v) => !v)}
+                      >
+                        {showDrawerPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                      {dPortalPass && (
+                        <button
+                          type="button"
+                          className="eye-btn"
+                          aria-label="Copy Password"
+                          onClick={() => copyText(dPortalPass, "Password")}
+                        >
+                          <Copy size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="detail-grid">
+                  <div className="detail-card">
+                    <span className="detail-lbl">Last WhatsApp Sent</span>
+                    <strong>{activeClient.lastOut || "Not yet"}</strong>
+                  </div>
+                  <div className="detail-card">
+                    <span className="detail-lbl">Last Reply / File</span>
+                    <strong>{activeClient.lastIn || "None"}</strong>
+                  </div>
+                </div>
+
+                <label className="detail-card">
+                  <span className="detail-lbl">Comments / Internal Notes</span>
+                  <textarea
+                    rows={3}
+                    placeholder="Add client notes, filing instructions…"
+                    value={dNotes}
+                    onChange={(e) => setDNotes(e.target.value)}
+                  />
+                </label>
+
+                <div className="drawer-foot">
+                  <button type="submit" className="primary" disabled={savingDetail}>
+                    <Save size={15} aria-hidden="true" />
+                    <span>{savingDetail ? "Saving…" : "Save details"}</span>
+                  </button>
+                </div>
+              </form>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {pickedCount > 0 && (

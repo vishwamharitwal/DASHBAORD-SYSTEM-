@@ -6,6 +6,11 @@ export interface Company {
   lastIn: string;
   file: string;
   returned?: boolean;
+  frequency?: string;
+  returnType?: string;
+  portalId?: string;
+  portalPass?: string;
+  notes?: string;
 }
 
 export interface ApiResult {

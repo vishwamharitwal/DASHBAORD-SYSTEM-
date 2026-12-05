@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/components/appshell.tsx","./src/pages/dashboardpage.tsx","./src/pages/deskpage.tsx","./src/pages/filespage.tsx","./src/pages/loginpage.tsx"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/components/appshell.tsx","./src/components/reactbits/blurtext.tsx","./src/components/reactbits/countup.tsx","./src/components/reactbits/spotlightcard.tsx","./src/pages/dashboardpage.tsx","./src/pages/deskpage.tsx","./src/pages/filespage.tsx","./src/pages/loginpage.tsx"],"version":"5.9.3"}

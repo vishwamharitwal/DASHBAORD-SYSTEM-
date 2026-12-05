@@ -1,3 +1,4 @@
+
 """GST desk API.
 
 Chalao:  .venv/Scripts/python -m uvicorn main:app --port 8000
@@ -5,6 +6,9 @@ Kholo:   http://127.0.0.1:8000
 Login:   admin / admin
 """
 
+import hashlib
+import hmac
+import os
 import secrets
 from datetime import date
 from pathlib import Path
@@ -12,6 +16,12 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from dotenv import load_dotenv
+
+load_dotenv()
+
+import mongo
+import sheet
 
 app = FastAPI()
 DIST_DIR = Path("frontend/dist")
@@ -21,7 +31,12 @@ if ASSETS_DIR.is_dir():
 
 ADMIN_USER = "admin"
 ADMIN_PASS = "admin"
-sessions = set()
+SESSION_SECRET = os.environ.get("SESSION_SECRET", "gst-desk-local-secret").encode()
+
+
+def _sign_token(user: str) -> str:
+    sig = hmac.new(SESSION_SECRET, user.encode(), hashlib.sha256).hexdigest()
+    return f"{user}.{sig}"
 
 # Sample. Baad mein yahi list Google Sheet se aayegi.
 rows = [
@@ -39,7 +54,11 @@ OPEN = {"/login", "/api/login"}
 
 
 def logged_in(request: Request):
-    return request.cookies.get("gst_session") in sessions
+    token = request.cookies.get("gst_session") or ""
+    if "." not in token:
+        return False
+    user, _ = token.split(".", 1)
+    return hmac.compare_digest(token, _sign_token(user))
 
 
 @app.middleware("http")
@@ -58,6 +77,20 @@ def row(i):
     if i < 0 or i >= len(rows):
         raise HTTPException(404, "Row not found.")
     return rows[i]
+
+
+def sync_rows():
+    if mongo.enabled():
+        rows[:] = mongo.load_rows(seed=rows)
+    elif sheet.enabled():
+        rows[:] = sheet.load_rows()
+
+
+def persist_rows():
+    if mongo.enabled():
+        mongo.save_rows(rows)
+    elif sheet.enabled():
+        sheet.save_rows(rows)
 
 
 last_reset = ""
@@ -122,8 +155,7 @@ async def api_login(body: dict):
     password = str(body.get("password") or "")
     if user != ADMIN_USER or password != ADMIN_PASS:
         raise HTTPException(401, "Wrong username or password.")
-    token = secrets.token_urlsafe(24)
-    sessions.add(token)
+    token = _sign_token(user)
     res = JSONResponse({"ok": True})
     res.set_cookie("gst_session", token, httponly=True, samesite="lax", max_age=60 * 60 * 12)
     return res
@@ -131,9 +163,6 @@ async def api_login(body: dict):
 
 @app.post("/api/logout")
 def api_logout(request: Request):
-    token = request.cookies.get("gst_session")
-    if token in sessions:
-        sessions.discard(token)
     res = JSONResponse({"ok": True})
     res.delete_cookie("gst_session")
     return res
@@ -156,16 +185,25 @@ def files():
 
 @app.get("/api/companies")
 def companies():
-    maybe_reset()
+    sync_rows()
+    if maybe_reset():
+        persist_rows()
     for item in rows:
         item.setdefault("returned", False)
+        item.setdefault("frequency", "Monthly")
+        item.setdefault("returnType", "GSTR-1")
+        item.setdefault("portalId", "")
+        item.setdefault("portalPass", "")
+        item.setdefault("notes", "")
     return rows
 
 
 @app.post("/api/send/{i}")
 def send(i: int):
+    sync_rows()
     item = row(i)
     item["lastOut"] = "now"
+    persist_rows()
     return {"ok": True, "note": "Sample. WhatsApp was not sent."}
 
 
@@ -175,6 +213,7 @@ def add_client(body: dict):
     phone = norm_phone(body.get("phone"))
     if not company or len(phone) < 12:
         raise HTTPException(400, "Company and a 10-digit phone are required.")
+    sync_rows()
     rows.append({
         "company": company,
         "phone": phone,
@@ -183,34 +222,58 @@ def add_client(body: dict):
         "lastIn": "",
         "file": "",
         "returned": False,
+        "frequency": str(body.get("frequency") or "Monthly").strip() or "Monthly",
+        "returnType": str(body.get("returnType") or "GSTR-1").strip() or "GSTR-1",
+        "portalId": str(body.get("portalId") or "").strip(),
+        "portalPass": str(body.get("portalPass") or ""),
+        "notes": str(body.get("notes") or "").strip(),
     })
+    persist_rows()
     return {"ok": True, "note": company + " added."}
+
+
+@app.patch("/api/clients/{i}")
+def update_client(i: int, body: dict):
+    sync_rows()
+    item = row(i)
+    for key in ("frequency", "returnType", "portalId", "portalPass", "notes"):
+        if key in body:
+            item[key] = str(body[key] or "")
+    persist_rows()
+    return {"ok": True, "note": item["company"] + " updated.", "client": item}
 
 
 @app.delete("/api/clients/{i}")
 def delete_client(i: int):
+    sync_rows()
     name = row(i)["company"]
     rows.pop(i)
+    persist_rows()
     return {"ok": True, "note": name + " deleted."}
 
 
 @app.post("/api/returned/{i}")
 def mark_returned(i: int):
+    sync_rows()
     maybe_reset()
     item = row(i)
     item["returned"] = not bool(item.get("returned"))
+    persist_rows()
     word = "GST filed" if item["returned"] else "not filed"
     return {"ok": True, "returned": item["returned"], "note": item["company"] + " marked " + word + "."}
 
 
 @app.post("/api/reset-filing")
 def reset_filing():
+    sync_rows()
     clear_filing_ticks()
+    persist_rows()
     return {"ok": True, "note": "All GST filing ticks cleared. Ready for the next cycle."}
 
 
 @app.post("/api/send-many")
 def send_many(body: dict):
+    sync_rows()
     maybe_reset()
     ids = body.get("ids") or []
     if not ids:
@@ -220,6 +283,7 @@ def send_many(body: dict):
         item = row(int(raw))
         item["lastOut"] = "now"
         n += 1
+    persist_rows()
     note = "Sample. Queued: " + str(n) + "."
     if body.get("voice"):
         note += " Voice note attached."
