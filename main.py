@@ -217,13 +217,21 @@ def send(i: int):
 def add_client(body: dict):
     company = str(body.get("company") or "").strip()
     phone = norm_phone(body.get("phone"))
+    gstin = str(body.get("gstin") or "").strip().upper()
     if not company or len(phone) < 12:
         raise HTTPException(400, "Company and a 10-digit phone are required.")
     sync_rows()
+    for existing in rows:
+        if (
+            existing.get("company", "").strip().lower() == company.lower()
+            or existing.get("phone") == phone
+            or (gstin and existing.get("gstin", "").strip().upper() == gstin)
+        ):
+            raise HTTPException(409, f"{existing['company']} already exists.")
     rows.append({
         "company": company,
         "phone": phone,
-        "gstin": str(body.get("gstin") or "").strip().upper(),
+        "gstin": gstin,
         "lastOut": "",
         "lastIn": "",
         "file": "",

@@ -55,6 +55,7 @@ export function DeskPage() {
   const [dNotes, setDNotes] = useState("");
   const [showDrawerPass, setShowDrawerPass] = useState(false);
   const [savingDetail, setSavingDetail] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const [waIds, setWaIds] = useState<number[]>([]);
   const [waText, setWaText] = useState(DEFAULT_WA_MSG);
@@ -185,6 +186,8 @@ export function DeskPage() {
 
   async function addClient(ev: FormEvent) {
     ev.preventDefault();
+    if (adding) return;
+    setAdding(true);
     try {
       const res = await apiJson("/api/clients", {
         method: "POST",
@@ -211,6 +214,8 @@ export function DeskPage() {
       await load();
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Could not add.", kind: "err" });
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -404,7 +409,9 @@ export function DeskPage() {
                 {showAddPass ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             </div>
-            <button type="submit" className="primary">Save</button>
+            <button type="submit" className="primary" disabled={adding}>
+              {adding ? "Saving…" : "Save"}
+            </button>
           </motion.form>
         )}
       </AnimatePresence>
