@@ -266,6 +266,19 @@ def delete_client(i: int):
     return {"ok": True, "note": name + " deleted."}
 
 
+@app.post("/api/delete-many")
+def delete_many(body: dict):
+    sync_rows()
+    raw_ids = body.get("ids") or []
+    drop = {int(x) for x in raw_ids if 0 <= int(x) < len(rows)}
+    if not drop:
+        raise HTTPException(400, "No company selected.")
+    rows[:] = [r for idx, r in enumerate(rows) if idx not in drop]
+    persist_rows()
+    n = len(drop)
+    return {"ok": True, "note": f"{n} {'company' if n == 1 else 'companies'} deleted."}
+
+
 @app.post("/api/returned/{i}")
 def mark_returned(i: int):
     sync_rows()

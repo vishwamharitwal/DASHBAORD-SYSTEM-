@@ -232,6 +232,26 @@ export function DeskPage() {
     }
   }
 
+  async function deleteSelected() {
+    const ids = Object.keys(picked).map(Number);
+    if (!ids.length) return;
+    if (!window.confirm(`Delete ${ids.length} selected ${ids.length === 1 ? "company" : "companies"}?`)) return;
+    try {
+      const res = await apiJson("/api/delete-many", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res) return;
+      if (activeIdx !== null && picked[activeIdx]) setActiveIdx(null);
+      setPicked({});
+      setMsg({ text: res.note || "", kind: "ok" });
+      await load();
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : "Could not delete.", kind: "err" });
+    }
+  }
+
   function openWaFor(ids: number[]) {
     const valid = ids.filter((i) => i >= 0 && i < rows.length);
     if (!valid.length) return;
@@ -730,6 +750,14 @@ export function DeskPage() {
             >
               <Send size={14} strokeWidth={2} aria-hidden="true" />
               <span>WhatsApp selected ({pickedCount})</span>
+            </button>
+            <button
+              type="button"
+              className="danger"
+              onClick={() => void deleteSelected()}
+            >
+              <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+              <span>Delete selected ({pickedCount})</span>
             </button>
             <button type="button" className="ghost" aria-label="Clear selection" onClick={clearAll}>
               <X size={15} strokeWidth={2} aria-hidden="true" />
