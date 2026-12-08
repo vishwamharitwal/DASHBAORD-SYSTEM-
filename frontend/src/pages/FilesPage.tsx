@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertCircle, Check, CheckCircle2, RotateCcw, Search, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, RotateCcw, Search } from "lucide-react";
 import { apiJson, Company, matchesSearch } from "../api";
 import { AppShell } from "../components/AppShell";
 
@@ -12,6 +12,7 @@ export function FilesPage() {
   const [slice, setSlice] = useState<SliceKey>("All");
   const [msg, setMsg] = useState<{ text: string; kind: "" | "ok" | "err" }>({ text: "", kind: "" });
   const [loading, setLoading] = useState(true);
+  const [busyIdx, setBusyIdx] = useState<number | null>(null);
 
   async function load() {
     try {
@@ -43,14 +44,22 @@ export function FilesPage() {
       return true;
     });
 
-  async function flip(i: number) {
+  async function setFiled(i: number, checked: boolean) {
+    if (busyIdx !== null) return;
+    setBusyIdx(i);
     try {
-      const res = await apiJson(`/api/returned/${i}`, { method: "POST" });
+      const res = await apiJson(`/api/returned/${i}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returned: checked }),
+      });
       if (!res) return;
+      setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, returned: checked } : r)));
       setMsg({ text: res.note || "", kind: "ok" });
-      await load();
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Could not update.", kind: "err" });
+    } finally {
+      setBusyIdx(null);
     }
   }
 
@@ -59,8 +68,8 @@ export function FilesPage() {
     try {
       const res = await apiJson("/api/reset-filing", { method: "POST" });
       if (!res) return;
+      setRows((prev) => prev.map((r) => ({ ...r, returned: false })));
       setMsg({ text: res.note || "", kind: "ok" });
-      await load();
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Could not reset.", kind: "err" });
     }
@@ -70,7 +79,7 @@ export function FilesPage() {
     <AppShell
       path="/files"
       title="GST filing"
-      subtitle="Tap when you have filed that company's GST"
+      subtitle="Check the box when you have filed that company's GST"
       toolbar={
         <>
           <div className="search-wrap">
@@ -152,24 +161,23 @@ export function FilesPage() {
             visibleRows.map(({ r, i }) => {
               const on = Boolean(r.returned);
               return (
-                <motion.button
-                  key={`${r.company}-${i}`}
-                  type="button"
-                  className="hit"
-                  aria-pressed={on}
-                  onClick={() => void flip(i)}
-                  whileTap={{ scale: 0.992 }}
-                  transition={{ duration: 0.1 }}
-                >
-                  <span className={`mark ${on ? "on" : "off"}`}>
-                    {on ? <Check size={20} strokeWidth={2.5} aria-hidden="true" /> : <X size={20} strokeWidth={2.5} aria-hidden="true" />}
-                  </span>
+                <div key={`${r.company}-${i}`} className={`hit${on ? " is-filed" : ""}`}>
+                  <input
+                    type="checkbox"
+                    className="file-check"
+                    aria-label={`Mark ${r.company} GST filed`}
+                    checked={on}
+                    disabled={busyIdx === i}
+                    onChange={(e) => void setFiled(i, e.target.checked)}
+                  />
                   <span className="who">
                     <b>{r.company}</b>
                     <small>{r.gstin} · {r.phone}</small>
                   </span>
-                  <span className="state">{on ? "GST filed" : "Not filed"}</span>
-                </motion.button>
+                  <span className={`badge ${on ? "filing-yes" : "filing-no"} state`}>
+                    {on ? "GST filed" : "Not filed"}
+                  </span>
+                </div>
               );
             })
           )}

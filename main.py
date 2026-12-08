@@ -10,10 +10,11 @@ import hashlib
 import hmac
 import os
 import secrets
+import threading
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
@@ -24,6 +25,7 @@ import mongo
 import sheet
 
 app = FastAPI()
+LOCK = threading.RLock()
 DIST_DIR = Path("frontend/dist")
 ASSETS_DIR = DIST_DIR / "assets"
 if ASSETS_DIR.is_dir():
@@ -191,26 +193,28 @@ def files():
 
 @app.get("/api/companies")
 def companies():
-    sync_rows()
-    if maybe_reset():
-        persist_rows()
-    for item in rows:
-        item.setdefault("returned", False)
-        item.setdefault("frequency", "Monthly")
-        item.setdefault("returnType", "GSTR-1")
-        item.setdefault("portalId", "")
-        item.setdefault("portalPass", "")
-        item.setdefault("notes", "")
-    return rows
+    with LOCK:
+        sync_rows()
+        if maybe_reset():
+            persist_rows()
+        for item in rows:
+            item.setdefault("returned", False)
+            item.setdefault("frequency", "Monthly")
+            item.setdefault("returnType", "GSTR-1")
+            item.setdefault("portalId", "")
+            item.setdefault("portalPass", "")
+            item.setdefault("notes", "")
+        return list(rows)
 
 
 @app.post("/api/send/{i}")
 def send(i: int):
-    sync_rows()
-    item = row(i)
-    item["lastOut"] = "now"
-    persist_rows()
-    return {"ok": True, "note": "Sample. WhatsApp was not sent."}
+    with LOCK:
+        sync_rows()
+        item = row(i)
+        item["lastOut"] = "now"
+        persist_rows()
+        return {"ok": True, "note": "Sample. WhatsApp was not sent."}
 
 
 @app.post("/api/clients")
@@ -220,99 +224,121 @@ def add_client(body: dict):
     gstin = str(body.get("gstin") or "").strip().upper()
     if not company or len(phone) < 12:
         raise HTTPException(400, "Company and a 10-digit phone are required.")
-    sync_rows()
-    for existing in rows:
-        if (
-            existing.get("company", "").strip().lower() == company.lower()
-            or existing.get("phone") == phone
-            or (gstin and existing.get("gstin", "").strip().upper() == gstin)
-        ):
-            raise HTTPException(409, f"{existing['company']} already exists.")
-    rows.append({
-        "company": company,
-        "phone": phone,
-        "gstin": gstin,
-        "lastOut": "",
-        "lastIn": "",
-        "file": "",
-        "returned": False,
-        "frequency": str(body.get("frequency") or "Monthly").strip() or "Monthly",
-        "returnType": str(body.get("returnType") or "GSTR-1").strip() or "GSTR-1",
-        "portalId": str(body.get("portalId") or "").strip(),
-        "portalPass": str(body.get("portalPass") or ""),
-        "notes": str(body.get("notes") or "").strip(),
-    })
-    persist_rows()
-    return {"ok": True, "note": company + " added."}
+    with LOCK:
+        sync_rows()
+        for existing in rows:
+            if (
+                existing.get("company", "").strip().lower() == company.lower()
+                or existing.get("phone") == phone
+                or (gstin and existing.get("gstin", "").strip().upper() == gstin)
+            ):
+                raise HTTPException(409, f"{existing['company']} already exists.")
+        rows.append({
+            "company": company,
+            "phone": phone,
+            "gstin": gstin,
+            "lastOut": "",
+            "lastIn": "",
+            "file": "",
+            "returned": False,
+            "frequency": str(body.get("frequency") or "Monthly").strip() or "Monthly",
+            "returnType": str(body.get("returnType") or "GSTR-1").strip() or "GSTR-1",
+            "portalId": str(body.get("portalId") or "").strip(),
+            "portalPass": str(body.get("portalPass") or ""),
+            "notes": str(body.get("notes") or "").strip(),
+        })
+        persist_rows()
+        return {"ok": True, "note": company + " added."}
 
 
 @app.patch("/api/clients/{i}")
 def update_client(i: int, body: dict):
-    sync_rows()
-    item = row(i)
-    for key in ("frequency", "returnType", "portalId", "portalPass", "notes"):
-        if key in body:
-            item[key] = str(body[key] or "")
-    persist_rows()
-    return {"ok": True, "note": item["company"] + " updated.", "client": item}
+    with LOCK:
+        sync_rows()
+        item = row(i)
+        changed = {}
+        for key in ("frequency", "returnType", "portalId", "portalPass", "notes"):
+            if key in body:
+                val = str(body[key] or "")
+                item[key] = val
+                changed[key] = val
+        if mongo.enabled():
+            mongo.update_fields(i, changed)
+        else:
+            persist_rows()
+        return {"ok": True, "note": item["company"] + " updated.", "client": item}
 
 
 @app.delete("/api/clients/{i}")
 def delete_client(i: int):
-    sync_rows()
-    name = row(i)["company"]
-    rows.pop(i)
-    persist_rows()
-    return {"ok": True, "note": name + " deleted."}
+    with LOCK:
+        sync_rows()
+        name = row(i)["company"]
+        rows.pop(i)
+        persist_rows()
+        return {"ok": True, "note": name + " deleted."}
 
 
 @app.post("/api/delete-many")
 def delete_many(body: dict):
-    sync_rows()
-    raw_ids = body.get("ids") or []
-    drop = {int(x) for x in raw_ids if 0 <= int(x) < len(rows)}
-    if not drop:
-        raise HTTPException(400, "No company selected.")
-    rows[:] = [r for idx, r in enumerate(rows) if idx not in drop]
-    persist_rows()
-    n = len(drop)
-    return {"ok": True, "note": f"{n} {'company' if n == 1 else 'companies'} deleted."}
+    with LOCK:
+        sync_rows()
+        raw_ids = body.get("ids") or []
+        drop = {int(x) for x in raw_ids if 0 <= int(x) < len(rows)}
+        if not drop:
+            raise HTTPException(400, "No company selected.")
+        rows[:] = [r for idx, r in enumerate(rows) if idx not in drop]
+        persist_rows()
+        n = len(drop)
+        return {"ok": True, "note": f"{n} {'company' if n == 1 else 'companies'} deleted."}
 
 
 @app.post("/api/returned/{i}")
-def mark_returned(i: int):
-    sync_rows()
-    maybe_reset()
-    item = row(i)
-    item["returned"] = not bool(item.get("returned"))
-    persist_rows()
-    word = "GST filed" if item["returned"] else "not filed"
-    return {"ok": True, "returned": item["returned"], "note": item["company"] + " marked " + word + "."}
+def mark_returned(i: int, body: dict | None = Body(default=None)):
+    with LOCK:
+        sync_rows()
+        maybe_reset()
+        item = row(i)
+        if body and "returned" in body:
+            item["returned"] = bool(body["returned"])
+        else:
+            item["returned"] = not bool(item.get("returned"))
+        if mongo.enabled():
+            mongo.set_returned(i, item["returned"])
+        else:
+            persist_rows()
+        word = "GST filed" if item["returned"] else "not filed"
+        return {"ok": True, "returned": item["returned"], "note": item["company"] + " marked " + word + "."}
 
 
 @app.post("/api/reset-filing")
 def reset_filing():
-    sync_rows()
-    clear_filing_ticks()
-    persist_rows()
-    return {"ok": True, "note": "All GST filing ticks cleared. Ready for the next cycle."}
+    with LOCK:
+        sync_rows()
+        clear_filing_ticks()
+        if mongo.enabled():
+            mongo.reset_all_returned()
+        else:
+            persist_rows()
+        return {"ok": True, "note": "All GST filing ticks cleared. Ready for the next cycle."}
 
 
 @app.post("/api/send-many")
 def send_many(body: dict):
-    sync_rows()
-    maybe_reset()
-    ids = body.get("ids") or []
-    if not ids:
-        raise HTTPException(400, "No company selected.")
-    n = 0
-    for raw in ids:
-        item = row(int(raw))
-        item["lastOut"] = "now"
-        n += 1
-    persist_rows()
-    note = "Sample. Queued: " + str(n) + "."
-    if body.get("voice"):
-        note += " Voice note attached."
-    note += " WhatsApp was not sent."
-    return {"ok": True, "note": note, "sent": n}
+    with LOCK:
+        sync_rows()
+        maybe_reset()
+        ids = body.get("ids") or []
+        if not ids:
+            raise HTTPException(400, "No company selected.")
+        n = 0
+        for raw in ids:
+            item = row(int(raw))
+            item["lastOut"] = "now"
+            n += 1
+        persist_rows()
+        note = "Sample. Queued: " + str(n) + "."
+        if body.get("voice"):
+            note += " Voice note attached."
+        note += " WhatsApp was not sent."
+        return {"ok": True, "note": note, "sent": n}

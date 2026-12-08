@@ -41,7 +41,7 @@ def _clean(doc: dict) -> dict:
 def load_rows(seed: list[dict] | None = None) -> list[dict]:
     col = _collection()
     docs = list(col.find({}, {"_id": 0, "_pos": 0}).sort("_pos", 1))
-    if not docs and seed:
+    if not docs and seed and col.count_documents({}) == 0:
         save_rows(seed)
         return [_clean(r) for r in seed]
     return [_clean(d) for d in docs]
@@ -52,3 +52,16 @@ def save_rows(rows: list[dict]) -> None:
     col.delete_many({})
     if rows:
         col.insert_many([{**_clean(r), "_pos": i} for i, r in enumerate(rows)])
+
+
+def set_returned(pos: int, returned: bool) -> None:
+    _collection().update_one({"_pos": pos}, {"$set": {"returned": bool(returned)}})
+
+
+def reset_all_returned() -> None:
+    _collection().update_many({}, {"$set": {"returned": False}})
+
+
+def update_fields(pos: int, fields: dict) -> None:
+    if fields:
+        _collection().update_one({"_pos": pos}, {"$set": fields})
