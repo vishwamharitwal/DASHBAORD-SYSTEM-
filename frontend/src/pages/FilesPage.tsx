@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertCircle, CheckCircle2, RotateCcw, Search } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, RotateCcw, Search } from "lucide-react";
 import { apiJson, Company, matchesSearch } from "../api";
 import { AppShell } from "../components/AppShell";
 
@@ -13,6 +13,7 @@ export function FilesPage() {
   const [msg, setMsg] = useState<{ text: string; kind: "" | "ok" | "err" }>({ text: "", kind: "" });
   const [loading, setLoading] = useState(true);
   const [busyIdx, setBusyIdx] = useState<number | null>(null);
+  const [resetting, setResetting] = useState(false);
 
   async function load() {
     try {
@@ -65,6 +66,7 @@ export function FilesPage() {
 
   async function resetAll() {
     if (!window.confirm("Clear all GST filed ticks and start the next cycle?")) return;
+    setResetting(true);
     try {
       const res = await apiJson("/api/reset-filing", { method: "POST" });
       if (!res) return;
@@ -72,6 +74,8 @@ export function FilesPage() {
       setMsg({ text: res.note || "", kind: "ok" });
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Could not reset.", kind: "err" });
+    } finally {
+      setResetting(false);
     }
   }
 
@@ -92,9 +96,9 @@ export function FilesPage() {
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <button type="button" className="ghost" onClick={() => void resetAll()}>
-            <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
-            <span>Reset all</span>
+          <button type="button" className="ghost" disabled={resetting} onClick={() => void resetAll()}>
+            {resetting ? <Loader2 size={15} className="spin" aria-hidden="true" /> : <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />}
+            <span>{resetting ? "Resetting…" : "Reset all"}</span>
           </button>
         </>
       }
@@ -154,7 +158,18 @@ export function FilesPage() {
 
         <div className="list">
           {loading ? (
-            <p className="empty">Loading companies…</p>
+            Array.from({ length: 5 }, (_, k) => (
+              <div key={`skel-${k}`} className="hit" aria-hidden="true">
+                <div className="skel-row">
+                  <span className="skel" style={{ width: 22, height: 22 }} />
+                  <div style={{ display: "grid", gap: 6, flex: 1 }}>
+                    <span className="skel" style={{ width: 150 }} />
+                    <span className="skel" style={{ width: 200, height: 11 }} />
+                  </div>
+                  <span className="skel" style={{ width: 72, height: 24, borderRadius: 999 }} />
+                </div>
+              </div>
+            ))
           ) : visibleRows.length === 0 ? (
             <p className="empty">No companies in this filter.</p>
           ) : (
@@ -175,7 +190,8 @@ export function FilesPage() {
                     <small>{r.gstin} · {r.phone}</small>
                   </span>
                   <span className={`badge ${on ? "filing-yes" : "filing-no"} state`}>
-                    {on ? "GST filed" : "Not filed"}
+                    {busyIdx === i && <Loader2 size={13} className="spin" aria-hidden="true" />}
+                    <span>{busyIdx === i ? "Saving…" : on ? "GST filed" : "Not filed"}</span>
                   </span>
                 </div>
               );

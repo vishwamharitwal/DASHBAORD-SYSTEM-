@@ -158,7 +158,7 @@ export function DashboardPage() {
                   </span>
                 </div>
                 <div className="kpi-val">
-                  <CountUp to={value} duration={0.7} trigger="load" />
+                  {loading ? <span className="skel skel-lg" aria-hidden="true" /> : <CountUp to={value} duration={0.7} trigger="load" />}
                 </div>
                 <span className="kpi-sub">{sub}</span>
               </button>
@@ -262,9 +262,16 @@ export function DashboardPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={6} className="empty">Loading companies…</td>
-              </tr>
+              Array.from({ length: 5 }, (_, k) => (
+                <tr key={`skel-${k}`} aria-hidden="true">
+                  <td className="sno"><span className="skel" style={{ width: 20 }} /></td>
+                  <td><span className="skel" style={{ width: 130 }} /></td>
+                  <td><span className="skel" style={{ width: 105 }} /></td>
+                  <td><span className="skel" style={{ width: 128 }} /></td>
+                  <td><span className="skel" style={{ width: 72 }} /></td>
+                  <td><span className="skel" style={{ width: 70 }} /></td>
+                </tr>
+              ))
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={6} className="empty">No companies match this filter.</td>

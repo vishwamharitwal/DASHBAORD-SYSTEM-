@@ -1036,3 +1036,22 @@ dialog.wa-dialog audio { width: 100%; max-width: 340px; }
 @media (max-width: 560px) {
   .detail-grid { grid-template-columns: 1fr; }
 }
+
+@keyframes skel {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.skel {
+  display: inline-block;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e6edf5 25%, #f4f7fb 50%, #e6edf5 75%);
+  background-size: 200% 100%;
+  animation: skel 1.25s ease-in-out infinite;
+}
+.skel-lg { height: 28px; width: 56px; border-radius: 8px; }
+.skel-row { display: flex; align-items: center; gap: 14px; width: 100%; }
+.spin { animation: spin 0.7s linear infinite; }

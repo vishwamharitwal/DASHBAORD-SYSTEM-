@@ -9,6 +9,7 @@ import {
   EyeOff,
   FileText,
   KeyRound,
+  Loader2,
   Mic,
   Phone,
   Plus,
@@ -25,7 +26,7 @@ import { AppShell } from "../components/AppShell";
 
 const DEFAULT_WA_MSG = "Please send the GST documents. A PDF or a voice note is fine.";
 const FREQUENCIES = ["Monthly", "Quarterly"] as const;
-const RETURN_TYPES = ["GSTR-1", "GSTR-2", "GSTR-3B", "GSTR-1 & 3B"] as const;
+const RETURN_TYPES = ["GSTR-1", "GSTR-2", "GSTR-3", "GSTR-1 & 3"] as const;
 type FreqFilter = "All" | "Monthly" | "Quarterly";
 
 export function DeskPage() {
@@ -56,6 +57,8 @@ export function DeskPage() {
   const [showDrawerPass, setShowDrawerPass] = useState(false);
   const [savingDetail, setSavingDetail] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [deletingIdx, setDeletingIdx] = useState<number | null>(null);
+  const [deletingMany, setDeletingMany] = useState(false);
 
   const [waIds, setWaIds] = useState<number[]>([]);
   const [waText, setWaText] = useState(DEFAULT_WA_MSG);
@@ -221,6 +224,7 @@ export function DeskPage() {
 
   async function deleteClient(i: number) {
     if (!window.confirm(`Delete ${rows[i].company}?`)) return;
+    setDeletingIdx(i);
     try {
       const res = await apiJson(`/api/clients/${i}`, { method: "DELETE" });
       if (!res) return;
@@ -229,6 +233,8 @@ export function DeskPage() {
       await load();
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Could not delete.", kind: "err" });
+    } finally {
+      setDeletingIdx(null);
     }
   }
 
@@ -236,6 +242,7 @@ export function DeskPage() {
     const ids = Object.keys(picked).map(Number);
     if (!ids.length) return;
     if (!window.confirm(`Delete ${ids.length} selected ${ids.length === 1 ? "company" : "companies"}?`)) return;
+    setDeletingMany(true);
     try {
       const res = await apiJson("/api/delete-many", {
         method: "POST",
@@ -249,6 +256,8 @@ export function DeskPage() {
       await load();
     } catch (err) {
       setMsg({ text: err instanceof Error ? err.message : "Could not delete.", kind: "err" });
+    } finally {
+      setDeletingMany(false);
     }
   }
 
@@ -430,7 +439,8 @@ export function DeskPage() {
               </button>
             </div>
             <button type="submit" className="primary" disabled={adding}>
-              {adding ? "Saving…" : "Save"}
+              {adding && <Loader2 size={14} className="spin" aria-hidden="true" />}
+              <span>{adding ? "Saving…" : "Save"}</span>
             </button>
           </motion.form>
         )}
@@ -477,9 +487,19 @@ export function DeskPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={9} className="empty">Loading companies…</td>
-              </tr>
+              Array.from({ length: 5 }, (_, k) => (
+                <tr key={`skel-${k}`} aria-hidden="true">
+                  <td className="pick"><span className="skel" style={{ width: 17, height: 17 }} /></td>
+                  <td className="sno"><span className="skel" style={{ width: 20 }} /></td>
+                  <td><span className="skel" style={{ width: 130 }} /></td>
+                  <td><span className="skel" style={{ width: 105 }} /></td>
+                  <td><span className="skel" style={{ width: 128 }} /></td>
+                  <td><span className="skel" style={{ width: 96 }} /></td>
+                  <td><span className="skel" style={{ width: 68 }} /></td>
+                  <td><span className="skel" style={{ width: 72 }} /></td>
+                  <td><span className="skel" style={{ width: 110 }} /></td>
+                </tr>
+              ))
             ) : visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={9} className="empty">No companies match this search.</td>
@@ -541,9 +561,14 @@ export function DeskPage() {
                         <Send size={13} strokeWidth={2} aria-hidden="true" />
                         <span>Send</span>
                       </button>
-                      <button type="button" className="danger" onClick={() => void deleteClient(i)}>
-                        <Trash2 size={13} strokeWidth={2} aria-hidden="true" />
-                        <span>Delete</span>
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={deletingIdx === i}
+                        onClick={() => void deleteClient(i)}
+                      >
+                        {deletingIdx === i ? <Loader2 size={13} className="spin" aria-hidden="true" /> : <Trash2 size={13} strokeWidth={2} aria-hidden="true" />}
+                        <span>{deletingIdx === i ? "Deleting…" : "Delete"}</span>
                       </button>
                     </div>
                   </td>
@@ -754,10 +779,11 @@ export function DeskPage() {
             <button
               type="button"
               className="danger"
+              disabled={deletingMany}
               onClick={() => void deleteSelected()}
             >
-              <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-              <span>Delete selected ({pickedCount})</span>
+              {deletingMany ? <Loader2 size={14} className="spin" aria-hidden="true" /> : <Trash2 size={14} strokeWidth={2} aria-hidden="true" />}
+              <span>{deletingMany ? "Deleting…" : `Delete selected (${pickedCount})`}</span>
             </button>
             <button type="button" className="ghost" aria-label="Clear selection" onClick={clearAll}>
               <X size={15} strokeWidth={2} aria-hidden="true" />
