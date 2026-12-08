@@ -92,16 +92,9 @@ export function DashboardPage() {
   const todayDate = now.getDate();
   const firstDay = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const nextReset =
-    todayDate < 11
-      ? `11 ${MONTH_NAMES[month]} ${year}`
-      : month === 11
-        ? `11 Jan ${year + 1}`
-        : `11 ${MONTH_NAMES[month + 1]} ${year}`;
-
   const daysLeft = 11 - todayDate;
   const countdownText =
-    daysLeft > 0 ? `${daysLeft}d to 11th` : daysLeft === 0 ? "Due today" : "Reset window";
+    daysLeft > 0 ? `${daysLeft}d to 11th` : daysLeft === 0 ? "Due today" : "Past 11th";
 
   const visibleRows = rows.filter((r) => {
     if (!matchesSearch(r, query)) return false;
@@ -251,7 +244,7 @@ export function DashboardPage() {
               return <b key={day} className={cls}>{day}</b>;
             })}
           </div>
-          <p className="due-note">Returns close on the 11th. Next reset {nextReset}.</p>
+          <p className="due-note">Returns due on the 11th. Use Reset all on GST filing for a new cycle.</p>
         </section>
       </div>
 

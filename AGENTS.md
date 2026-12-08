@@ -8,7 +8,7 @@ Internal desk for ~500 GST client companies.
 
 - Staff chase GST documents on WhatsApp (template later; sample send now).
 - Staff mark **GST filed** on a separate screen (not “data received”).
-- File ticks auto-reset once on/after the **11th** of each month.
+- File ticks reset manually via **Reset all** on `/files` (no auto-reset on the 11th).
 - English UI only. No Hinglish labels in the product.
 
 ## Stack (do not invent another)
@@ -44,7 +44,7 @@ WhatsApp dialog: message + **Record voice note** only (no Choose File). Record =
 
 - Desk is for WhatsApp send only — no status column / status workflow.
 - Field `returned` true = GST filed this cycle; false = not filed.
-- Auto-clear ticks once on/after the **11th** each month. Manual **Reset all** on `/files` via `POST /api/reset-filing`.
+- Manual **Reset all** on `/files` via `POST /api/reset-filing` (auto-reset on 11th removed).
 
 ## Decisions already made
 

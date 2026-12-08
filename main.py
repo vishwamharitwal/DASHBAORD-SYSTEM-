@@ -11,7 +11,6 @@ import hmac
 import os
 import secrets
 import threading
-from datetime import date
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, Request
@@ -101,37 +100,14 @@ def persist_rows():
         raise HTTPException(500, f"Database save error: {exc}")
 
 
-last_reset = ""
-
-
-def reset_key(today, last):
-    if today.day < 11:
-        return last, False
-    key = "%04d-%02d" % (today.year, today.month)
-    if last == key:
-        return last, False
-    return key, True
-
-
 def clear_filing_ticks():
     for item in rows:
         item["returned"] = False
 
 
-def maybe_reset(today=None):
-    global last_reset
-    last_reset, do = reset_key(today or date.today(), last_reset)
-    if not do:
-        return False
-    clear_filing_ticks()
-    return True
-
-
 def demo():
-    assert reset_key(date(2026, 11, 10), "") == ("", False)
-    assert reset_key(date(2026, 11, 11), "") == ("2026-11", True)
-    assert reset_key(date(2026, 11, 24), "2026-11") == ("2026-11", False)
-    assert reset_key(date(2026, 12, 11), "2026-11") == ("2026-12", True)
+    assert norm_phone("9811110001") == "919811110001"
+    assert norm_phone("09811110001") == "919811110001"
 
 
 def norm_phone(p):
@@ -195,8 +171,6 @@ def files():
 def companies():
     with LOCK:
         sync_rows()
-        if maybe_reset():
-            persist_rows()
         for item in rows:
             item.setdefault("returned", False)
             item.setdefault("frequency", "Monthly")
@@ -297,7 +271,6 @@ def delete_many(body: dict):
 def mark_returned(i: int, body: dict | None = Body(default=None)):
     with LOCK:
         sync_rows()
-        maybe_reset()
         item = row(i)
         if body and "returned" in body:
             item["returned"] = bool(body["returned"])
@@ -327,7 +300,6 @@ def reset_filing():
 def send_many(body: dict):
     with LOCK:
         sync_rows()
-        maybe_reset()
         ids = body.get("ids") or []
         if not ids:
             raise HTTPException(400, "No company selected.")
