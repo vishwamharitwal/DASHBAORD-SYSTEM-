@@ -333,8 +333,8 @@ tbody tr { transition: background 120ms var(--ease-out); }
 tbody tr:hover { background: #f7fafd; }
 tbody tr.row-picked { background: #f0fdfa; }
 td.sno { width: 48px; color: var(--muted); font-variant-numeric: tabular-nums; }
-td.pick { width: 40px; }
-td.pick input { width: 17px; height: 17px; min-height: 0; accent-color: var(--moss); cursor: pointer; }
+td.pick, th.pick { width: 40px; }
+td.pick input, th.pick input { width: 17px; height: 17px; min-height: 0; accent-color: var(--moss); cursor: pointer; vertical-align: middle; }
 td.name { font-weight: 600; letter-spacing: -0.01em; }
 td.mono, .mono {
   font-family: var(--mono);
@@ -895,6 +895,30 @@ dialog.wa-dialog audio { width: 100%; max-width: 340px; }
   border-radius: 7px;
 }
 .eye-btn:hover { background: #dde6f0; }
+
+.freq-tabs {
+  display: inline-flex;
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+.freq-tab {
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 7px;
+  font-size: 13px;
+  background: transparent;
+  color: var(--muted);
+}
+.freq-tab:hover { color: var(--ink); }
+.freq-tab.active {
+  background: var(--surface);
+  color: var(--moss);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
 
 .plan-pill {
   display: inline-flex;

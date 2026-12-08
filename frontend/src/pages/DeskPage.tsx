@@ -26,10 +26,12 @@ import { AppShell } from "../components/AppShell";
 const DEFAULT_WA_MSG = "Please send the GST documents. A PDF or a voice note is fine.";
 const FREQUENCIES = ["Monthly", "Quarterly"] as const;
 const RETURN_TYPES = ["GSTR-1", "GSTR-2", "GSTR-3B", "GSTR-1 & 3B"] as const;
+type FreqFilter = "All" | "Monthly" | "Quarterly";
 
 export function DeskPage() {
   const [rows, setRows] = useState<Company[]>([]);
   const [query, setQuery] = useState("");
+  const [freqFilter, setFreqFilter] = useState<FreqFilter>("All");
   const [picked, setPicked] = useState<Record<number, boolean>>({});
   const [showAdd, setShowAdd] = useState(false);
 
@@ -62,6 +64,7 @@ export function DeskPage() {
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
 
   async function load() {
@@ -131,17 +134,32 @@ export function DeskPage() {
 
   const visibleRows = rows
     .map((r, i) => ({ r, i }))
-    .filter(({ r }) => matchesSearch(r, query));
+    .filter(({ r }) => {
+      if (!matchesSearch(r, query)) return false;
+      if (freqFilter !== "All" && (r.frequency || "Monthly") !== freqFilter) return false;
+      return true;
+    });
 
   const pickedCount = Object.keys(picked).length;
   const activeClient = activeIdx !== null ? rows[activeIdx] : null;
+  const allVisiblePicked = visibleRows.length > 0 && visibleRows.every(({ i }) => Boolean(picked[i]));
+  const someVisiblePicked = visibleRows.some(({ i }) => Boolean(picked[i])) && !allVisiblePicked;
 
-  function selectAll() {
-    const next: Record<number, boolean> = { ...picked };
-    visibleRows.forEach(({ i }) => {
-      next[i] = true;
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisiblePicked;
+    }
+  }, [someVisiblePicked]);
+
+  function toggleSelectAll(checked: boolean) {
+    setPicked((prev) => {
+      const next = { ...prev };
+      visibleRows.forEach(({ i }) => {
+        if (checked) next[i] = true;
+        else delete next[i];
+      });
+      return next;
     });
-    setPicked(next);
   }
 
   function clearAll() {
@@ -302,8 +320,19 @@ export function DeskPage() {
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <button type="button" className="ghost" onClick={selectAll}>Select all</button>
-          <button type="button" className="ghost" onClick={clearAll}>Clear all</button>
+          <div className="freq-tabs" role="group" aria-label="Filter by filing frequency">
+            {(["All", "Monthly", "Quarterly"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                className={`freq-tab${freqFilter === f ? " active" : ""}`}
+                aria-pressed={freqFilter === f}
+                onClick={() => setFreqFilter(f)}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
           <button type="button" className="primary" onClick={toggleAdd} aria-expanded={showAdd}>
             <Plus size={16} strokeWidth={2} aria-hidden="true" />
             <span>Add client</span>
@@ -400,7 +429,15 @@ export function DeskPage() {
         <table>
           <thead>
             <tr>
-              <th aria-label="Select" />
+              <th className="pick">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  aria-label="Select all visible companies"
+                  checked={allVisiblePicked}
+                  onChange={(e) => toggleSelectAll(e.target.checked)}
+                />
+              </th>
               <th>S.No</th>
               <th>Company</th>
               <th>Phone</th>
