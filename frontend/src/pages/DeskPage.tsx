@@ -59,6 +59,7 @@ export function DeskPage() {
   const [adding, setAdding] = useState(false);
   const [deletingIdx, setDeletingIdx] = useState<number | null>(null);
   const [deletingMany, setDeletingMany] = useState(false);
+  const [togglingDrawer, setTogglingDrawer] = useState(false);
 
   const [waIds, setWaIds] = useState<number[]>([]);
   const [waText, setWaText] = useState(DEFAULT_WA_MSG);
@@ -126,6 +127,26 @@ export function DeskPage() {
       setMsg({ text: err instanceof Error ? err.message : "Could not update.", kind: "err" });
     } finally {
       setSavingDetail(false);
+    }
+  }
+
+  async function toggleDrawerFiled() {
+    if (activeIdx === null || togglingDrawer) return;
+    const nextVal = !rows[activeIdx]?.returned;
+    setTogglingDrawer(true);
+    try {
+      const res = await apiJson(`/api/returned/${activeIdx}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returned: nextVal }),
+      });
+      if (!res) return;
+      setRows((prev) => prev.map((r, idx) => (idx === activeIdx ? { ...r, returned: nextVal } : r)));
+      setMsg({ text: res.note || "", kind: "ok" });
+    } catch (err) {
+      setMsg({ text: err instanceof Error ? err.message : "Could not update.", kind: "err" });
+    } finally {
+      setTogglingDrawer(false);
     }
   }
 
@@ -637,14 +658,29 @@ export function DeskPage() {
                       {activeClient.returned ? "GST filed" : "Not filed"}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    className="primary sm-btn"
-                    onClick={() => openWaFor([activeIdx])}
-                  >
-                    <Send size={13} aria-hidden="true" />
-                    <span>Send WhatsApp</span>
-                  </button>
+                  <div className="status-card-acts">
+                    <button
+                      type="button"
+                      className={activeClient.returned ? "ghost sm-btn" : "primary sm-btn"}
+                      disabled={togglingDrawer}
+                      onClick={() => void toggleDrawerFiled()}
+                    >
+                      {togglingDrawer ? (
+                        <Loader2 size={13} className="spin" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 size={13} aria-hidden="true" />
+                      )}
+                      <span>{activeClient.returned ? "Mark not filed" : "Mark GST filed"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="ghost sm-btn"
+                      onClick={() => openWaFor([activeIdx])}
+                    >
+                      <Send size={13} aria-hidden="true" />
+                      <span>WhatsApp</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="detail-grid">

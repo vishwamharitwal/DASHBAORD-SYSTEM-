@@ -967,6 +967,7 @@ dialog.wa-dialog audio { width: 100%; max-width: 340px; }
   overflow: hidden;
 }
 .drawer-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -987,6 +988,7 @@ dialog.wa-dialog audio { width: 100%; max-width: 340px; }
 .drawer-head-acts { display: flex; gap: 6px; align-items: center; }
 
 .drawer-title {
+  flex: none;
   padding: 14px 18px 12px;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -1015,10 +1017,12 @@ dialog.wa-dialog audio { width: 100%; max-width: 340px; }
 }
 .detail-card.status-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
+.status-card-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .detail-card.status-card > div { display: grid; gap: 5px; justify-items: start; }
 .detail-lbl {
   display: inline-flex;
